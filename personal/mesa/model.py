@@ -27,6 +27,8 @@ class OpinionModel(mesa.Model):
       timesteps (int): Number of communication steps.
       name (str, optional): Identifier assigned to the model instance.
           Defaults to ``"test_0"``.
+      model_name (str, optional): Name of the LLM used for this run.
+          Defaults to ``None``.
       mode (str, optional): Subjective or Objective, regarding questions.
           Defaults to ``"subjective"``.
       choices (dict[str, str], optional): Mapping of possible choices
@@ -48,6 +50,7 @@ class OpinionModel(mesa.Model):
     timesteps: int,
     *,
     name: str = "test_0",
+    model_name: Optional[str] = None,
     mode: str = "subjective",
     choices: Optional[dict[str, str]] = None,
     k: int = 1,
@@ -56,6 +59,7 @@ class OpinionModel(mesa.Model):
     super().__init__(seed=seed)
 
     self.name = name
+    self.model_name = model_name
     self.question = question
     self.J = np.asarray(J, dtype=np.int8).copy()
     self.mode = mode
@@ -86,6 +90,7 @@ class OpinionModel(mesa.Model):
 
   def save_output(self) -> None:
     output = {
+      "model": self.model_name,
       "question": self.question,
       "choices": self.choices,
       "mode": self.mode,
