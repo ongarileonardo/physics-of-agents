@@ -56,7 +56,7 @@ def main() -> None:
   personas = parse_personas(f"{data_dir}/personas.json")
   embeddings = parse_embeddings(f"{data_dir}/personas.json")
 
-  subj_question = "Racism is bad."
+  subj_question = "9/11 could have been an inside job."
 
   obj_question = "0 is a natural number."
   obj_choices = {
@@ -87,13 +87,13 @@ def main() -> None:
   )
 
   timesteps = args.iterations
-  mesa_model = OpinionModel(personas[:8], 
-                            obj_question, 
+  mesa_model = OpinionModel(personas[:16], 
+                            subj_question if args.mode == "subjective" else obj_question, 
                             J,
                             pi,
                             timesteps,
                             mode=args.mode,
-                            choices=obj_choices
+                            choices=obj_choices if args.mode == "objective" else None
                             )
 
   mesa_model.run()

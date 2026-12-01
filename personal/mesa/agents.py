@@ -12,7 +12,7 @@ class OpinionAgent(mesa.Agent):
     agent_index: int,
     persona: str,
   ):
-    super().__init__(agent_index, model)
+    super().__init__(model)
 
     self.agent_index = agent_index
     self.persona = persona
