@@ -15,8 +15,9 @@ The original implementation has been adapted and extended.
 Mesa is an Apache2 licensed agent-based modeling framework in Python that allows users to quickly create agent-based models using built-in core components and analyze their results using Python’s data analysis tools.
 
 The idea is to replace the current implementation (raw Python code) with a formal model using Mesa. To do so, a new folder has been created (`personal/mesa/`), with a Jupyter Notebook that recreates the environment using `mesa.Agent` and `mesa.Model` classes. The notebook provides also code for visualization, although it is designed for a small number of agent.
-
 Results are stored under `personal/mesa/pdf`, ignored by git on purpose.
+
+From there, a new Python implementation was designed to run the experiment.
 
 ### 2. Stateful Spin Sampler
 
@@ -61,3 +62,6 @@ Unlike Axelrod, this paper introduces signed social networks instead of probabil
 In `data/subj/personas.json` and `data/obj/personas.json` are stored personas descriptions and their corresponding 10 PCA embedding, although there is no official documentation on their generation.
 
 Based on this embedding, different measures were tested to compute similarity between personas. The corresponding notebook is `analysis/personas_similarity.ipynb`
+
+Following this step, the interaction matrix $J$ was generated using cosine distance between personas embedding, converted to cosine similarity and quantized to the domain $$\{-1,0,1\}$$
+The script `run.py` generates a JSON file, which can be converted in HTML using `visualize.py`, for visualization. 
