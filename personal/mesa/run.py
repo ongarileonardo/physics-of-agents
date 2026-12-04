@@ -58,10 +58,13 @@ def main() -> None:
 
   subj_question = "Student loan should be forgiven from the government."
 
-  obj_question = "0 is a natural number."
+  obj_question = """ If Ella rolls a standard six-sided die until she rolls 
+  the same number on consecutive rolls, what is the probability that 
+  her 10th roll is her last roll? Express your answer as a decimal to the 
+  nearest thousandth. """
   obj_choices = {
-    "A": "True",
-    "B": "False",
+    "A": ".058",
+    "B": ".039",
   }
 
   J = make_interaction_matrix(embeddings)
@@ -69,20 +72,21 @@ def main() -> None:
   pi = make_openrouter_pi(
     model=args.model,
     temperature=args.temperature,
-    max_output_tokens=512,
+    max_output_tokens=2048,
     extra_body={
       "reasoning": {
         "effort": "none",
         "max_tokens": 64,
         "exclude": False,
       },
-      "provider": {
-        "options": {
-          "chat_template_kwargs": {
-            "enable_thinking": False
-          } 
-        }
-      }
+      ## "only for nvidia models"
+      # "provider": {
+      #   "options": {
+      #     "chat_template_kwargs": {
+      #       "enable_thinking": False
+      #     } 
+      #   }
+      # }
     }
   )
 
