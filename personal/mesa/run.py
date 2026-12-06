@@ -131,6 +131,7 @@ def main() -> None:
     choices = query.get("choices", None)
     answer = query.get("answer", None)
     mesa_model = OpinionModel(personas,
+                              embeddings,
                               question,
                               qid, 
                               J,
@@ -144,10 +145,13 @@ def main() -> None:
 
     print(f"Running model for question ID: {qid} ...")
     mesa_model.run()
-    print(f"Model run completed for question ID: {qid}. Output saved to outputs/json/{qid}.json")
+    print(
+      f"Model run completed for question ID: {qid}. "
+      f"Output saved to outputs/{args.mode}/json/{qid}.json"
+    )
 
   print("All simulations completed.")
-  print("For visualization, use visualization.py")
+  print("For visualization, use personal/mesa/visualize.py")
 
 if __name__ == "__main__":
   main()

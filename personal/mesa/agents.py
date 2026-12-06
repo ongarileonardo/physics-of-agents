@@ -11,11 +11,13 @@ class OpinionAgent(mesa.Agent):
     model: mesa.Model,
     agent_index: int,
     persona: str,
+    embedding_pca10: list[float],
   ):
     super().__init__(model)
 
     self.agent_index = agent_index
     self.persona = persona
+    self.embedding_pca10 = embedding_pca10
 
     self.spin = 0
     self.raw_spins: list[int] = []

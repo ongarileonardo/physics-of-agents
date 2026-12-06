@@ -16,12 +16,54 @@ def _script_json(data: dict[str, Any]) -> str:
   )
 
 
-def render_html(data: dict[str, Any]) -> str:
+def _persona_embedding_key(
+  agents: list[dict[str, Any]],
+) -> tuple[tuple[float, ...], ...]:
+  try:
+    embeddings = [
+      [float(value) for value in agent["embedding_pca10"]]
+      for agent in agents
+    ]
+  except (KeyError, TypeError, ValueError) as exc:
+    raise ValueError(
+      "Each agent must include a numeric embedding_pca10 to render the persona map"
+    ) from exc
+
+  if any(len(embedding) != 10 for embedding in embeddings):
+    raise ValueError("Each persona embedding_pca10 must contain 10 values")
+
+  return tuple(tuple(embedding) for embedding in embeddings)
+
+
+def _persona_tsne(agents: list[dict[str, Any]]) -> list[list[float]] | None:
+  if len(agents) <= 5:
+    return None
+
+  from sklearn.manifold import TSNE
+  import numpy as np
+
+  coordinates = TSNE(
+    n_components=2,
+    perplexity=5,
+    init="pca",
+    learning_rate="auto",
+    random_state=0,
+  ).fit_transform(np.asarray(_persona_embedding_key(agents), dtype=float))
+  return coordinates.tolist()
+
+
+def render_html(
+  data: dict[str, Any],
+  persona_tsne: list[list[float]] | None = None,
+) -> str:
   if not isinstance(data.get("mode"), str) or data["mode"] not in {
     "subjective", "objective",
   }:
     raise ValueError("output JSON must include mode as 'subjective' or 'objective'")
 
+  if persona_tsne is None:
+    persona_tsne = _persona_tsne(data.get("agents", []))
+  data["persona_tsne"] = persona_tsne
   embedded_data = _script_json(data)
   return """<!doctype html>
 <html lang="en">
@@ -94,12 +136,20 @@ def render_html(data: dict[str, Any]) -> str:
     .persona-cell { height: auto; text-align: left; font-size: 1rem; }
     .persona-text { white-space: pre-wrap; overflow-wrap: anywhere; }
     .persona-text mjx-container[display="true"] { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
-    .timeline-controls { position: sticky; top: .5rem; z-index: 2; display: flex; align-items: center; gap: 1rem; padding: .5rem 0; background: white; }
-    #step-slider { flex: 1; min-width: 120px; }
-    #message-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); align-items: start; gap: .75rem; margin-top: 1rem; }
-    .message-card { padding: .9rem 1rem; border-left: 4px solid #8ab4f8; border-radius: 4px; background: #f8fafd; }
-    .message-card h3 { margin: 0 0 .4rem; font-size: 1rem; }
-    .message-card p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .persona-map-controls { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-bottom: 1rem; }
+    .persona-map-controls button { min-width: 2.5rem; }
+    #persona-map-step { min-width: 7rem; text-align: center; }
+    #persona-map { display: block; width: 100%; height: auto; min-height: 18rem; }
+    #persona-map-stage { position: relative; }
+    #persona-message-tooltip { position: absolute; z-index: 1; width: min(34rem, calc(100% - 2rem)); max-height: 70%; overflow: auto; padding: 1rem; border: 1px solid #dfe1e5; border-radius: 8px; background: rgba(255, 255, 255, .97); box-shadow: 0 4px 16px rgba(0, 0, 0, .22); pointer-events: none; }
+    #persona-message-tooltip h3 { margin: 0 0 .4rem; }
+    #persona-message-tooltip p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .persona-link { stroke: #777; stroke-opacity: .3; stroke-width: 1.5; }
+    .persona-node { stroke: #202124; stroke-width: 1.5; cursor: pointer; }
+    .persona-node:focus { stroke-width: 3; outline: none; }
+    #persona-details { min-height: 5rem; margin-top: .75rem; padding: 1rem; border-radius: 8px; background: #f7f8fa; }
+    #persona-details h3 { margin: 0 0 .4rem; }
+    #persona-details p { margin: .4rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
     .muted { color: #5f6368; }
     @media (max-width: 600px) {
       body { padding: 1.25rem .75rem 3rem; }
@@ -139,16 +189,20 @@ def render_html(data: dict[str, Any]) -> str:
         </aside>
       </div>
     </section>
-    <section aria-labelledby="timeline-heading">
-      <h2 id="timeline-heading">Message Timeline</h2>
+    <section aria-labelledby="persona-map-heading">
+      <h2 id="persona-map-heading">Persona Network in t-SNE Space</h2>
       <div class="panel">
-        <div class="timeline-controls">
-          <button id="previous-step" type="button" aria-label="Previous step">&larr;</button>
-          <label id="timeline-label" for="step-slider">Step 1</label>
-          <input id="step-slider" type="range" min="1" max="1" value="1">
-          <button id="next-step" type="button" aria-label="Next step">&rarr;</button>
+        <p class="muted">Personas are projected from their PCA10 embeddings using t-SNE (perplexity 5). Red circles have dashed outlines; dashed links indicate negative interactions. Hover over a circle to preview its message, or click it to show the persona below.</p>
+        <div class="persona-map-controls">
+          <button id="persona-map-previous" type="button" aria-label="Previous timestep">&larr;</button>
+          <strong id="persona-map-step" aria-live="polite"></strong>
+          <button id="persona-map-next" type="button" aria-label="Next timestep">&rarr;</button>
         </div>
-        <div id="message-list" aria-live="polite"></div>
+        <div id="persona-map-stage">
+          <svg id="persona-map" viewBox="0 0 800 520" role="img" aria-label="Persona interaction network projected into two-dimensional t-SNE space"></svg>
+          <aside id="persona-message-tooltip" hidden aria-live="polite"></aside>
+        </div>
+        <aside id="persona-details" aria-live="polite">Click a persona circle to show its description here.</aside>
       </div>
     </section>
   </main>
@@ -156,6 +210,9 @@ def render_html(data: dict[str, Any]) -> str:
     const data = __RUN_DATA__;
     const agents = Array.isArray(data.agents) ? data.agents : [];
     const matrix = Array.isArray(data.J) ? data.J : [];
+    const personaCoordinates = Array.isArray(data.persona_tsne)
+      ? data.persona_tsne
+      : [];
     const mode = data.mode;
     const correctAnswer = typeof data.answer === "string"
       ? data.answer.trim().toUpperCase()
@@ -448,8 +505,9 @@ def render_html(data: dict[str, Any]) -> str:
     }
     function typesetMath(element) {
       if (window.MathJax?.typesetPromise) {
-        window.MathJax.typesetPromise([element]);
+        return window.MathJax.typesetPromise([element]);
       }
+      return Promise.resolve();
     }
     function showPersona(agent, agentRow) {
       personaRow?.remove();
@@ -471,7 +529,6 @@ def render_html(data: dict[str, Any]) -> str:
       const personaText = document.getElementById("persona-text");
       if (!personaPanel.hidden) typesetMath(personaText);
       typesetMath(choicesHeading);
-      typesetMath(messageList);
     });
     document.getElementById("persona-close").addEventListener("click", () => {
       personaPanel.hidden = true;
@@ -479,76 +536,237 @@ def render_html(data: dict[str, Any]) -> str:
       personaRow = null;
     });
 
-    const slider = document.getElementById("step-slider");
-    const timelineLabel = document.getElementById("timeline-label");
-    const messageList = document.getElementById("message-list");
-    slider.max = String(Math.max(messageSteps, 1));
-    slider.disabled = messageSteps === 0;
+    const personaMap = document.getElementById("persona-map");
+    const personaMapStep = document.getElementById("persona-map-step");
+    const personaMapPrevious = document.getElementById("persona-map-previous");
+    const personaMapNext = document.getElementById("persona-map-next");
+    const personaDetails = document.getElementById("persona-details");
+    const personaMapStage = document.getElementById("persona-map-stage");
+    const personaMessageTooltip = document.getElementById("persona-message-tooltip");
+    const svgNamespace = "http://www.w3.org/2000/svg";
+    let personaMapTimestep = 0;
+    let activePersonaNode = null;
+    const personaColors = spin => {
+      if (spin !== 1 && spin !== -1) return "#757575";
+      if (mode === "objective") {
+        const answer = spin === 1 ? "A" : "B";
+        if (hasCorrectAnswer) {
+          return answer === correctAnswer ? "#218739" : "#c62828";
+        }
+        return spin === 1 ? "#1565c0" : "#f9a825";
+      }
+      return spin === 1 ? "#218739" : "#c62828";
+    };
 
-    function renderMessages() {
-      const step = Number(slider.value) - 1;
-      timelineLabel.textContent = messageSteps ? `Step ${step + 1}` : "No messages";
-      clearMath(messageList);
-      messageList.replaceChildren();
-      if (!messageSteps) {
-        messageList.textContent = "No message history is available.";
-        return;
-      }
-      for (const agent of agents) {
-        const message = agent.messages?.[step];
-        if (message === undefined) continue;
-        const card = document.createElement("article");
-        card.className = "message-card";
-        const title = document.createElement("h3");
-        title.textContent = `agent ${agent.index}`;
-        const text = document.createElement("p");
-        text.textContent = message;
-        card.append(title, text);
-        messageList.append(card);
-      }
-      if (!messageList.childElementCount) {
-        messageList.textContent = "No messages were recorded for this step.";
-      }
-      typesetMath(messageList);
+    function showPersonaDetails(agent) {
+      clearMath(personaDetails);
+      personaDetails.replaceChildren();
+      const title = document.createElement("h3");
+      title.textContent = `Agent ${agent.index}`;
+      const persona = document.createElement("p");
+      persona.textContent = agent.persona || "No persona description available.";
+      personaDetails.append(title, persona);
+      typesetMath(personaDetails);
     }
 
-    slider.addEventListener("input", renderMessages);
-    document.getElementById("previous-step").addEventListener("click", () => {
-      slider.value = String(Math.max(1, Number(slider.value) - 1));
-      renderMessages();
+    function positionPersonaMessage(node) {
+      if (personaMessageTooltip.hidden) return;
+
+      const stageRect = personaMapStage.getBoundingClientRect();
+      const nodeRect = node.getBoundingClientRect();
+      const tooltipRect = personaMessageTooltip.getBoundingClientRect();
+      const margin = 10;
+      const nodeCenterX = nodeRect.left + nodeRect.width / 2 - stageRect.left;
+      const nodeTop = nodeRect.top - stageRect.top;
+      let left = nodeCenterX - tooltipRect.width / 2;
+      left = Math.max(
+        margin,
+        Math.min(left, stageRect.width - tooltipRect.width - margin),
+      );
+
+      let top = nodeTop - tooltipRect.height - margin;
+      if (top < margin) {
+        top = nodeRect.bottom - stageRect.top + margin;
+      }
+      top = Math.max(
+        margin,
+        Math.min(top, stageRect.height - tooltipRect.height - margin),
+      );
+
+      personaMessageTooltip.style.left = `${left}px`;
+      personaMessageTooltip.style.top = `${top}px`;
+    }
+
+    function showPersonaMessage(agent, timestep, node) {
+      activePersonaNode = node;
+      clearMath(personaMessageTooltip);
+      personaMessageTooltip.replaceChildren();
+      const title = document.createElement("h3");
+      title.textContent = `Agent ${agent.index} · timestep ${timestep}`;
+      const message = document.createElement("p");
+      message.textContent = timestep >= messageSteps
+        ? "No messages were generated at the final timestep; this step only samples opinions."
+        : agent.messages?.[timestep] || "No message was recorded for this agent at this timestep.";
+      personaMessageTooltip.append(title, message);
+      personaMessageTooltip.hidden = false;
+      positionPersonaMessage(node);
+      typesetMath(personaMessageTooltip).then(() => {
+        if (activePersonaNode === node) {
+          positionPersonaMessage(node);
+        }
+      });
+    }
+
+    function hidePersonaMessage() {
+      activePersonaNode = null;
+      clearMath(personaMessageTooltip);
+      personaMessageTooltip.hidden = true;
+      personaMessageTooltip.replaceChildren();
+    }
+
+    function renderPersonaMap() {
+      hidePersonaMessage();
+      personaMap.replaceChildren();
+      const hasProjection = personaCoordinates.length === agents.length
+        && agents.length > 5;
+      personaMap.hidden = !hasProjection;
+      personaMapPrevious.disabled = !hasProjection || personaMapTimestep === 0;
+      personaMapNext.disabled = !hasProjection || personaMapTimestep >= spinSteps - 1;
+      if (!hasProjection) {
+        personaMapStep.textContent = agents.length <= 5
+          ? "t-SNE requires at least 6 agents (perplexity 5)."
+          : "PCA10 embeddings are unavailable.";
+        return;
+      }
+
+      const xs = personaCoordinates.map(point => Number(point[0]));
+      const ys = personaCoordinates.map(point => Number(point[1]));
+      const minX = Math.min(...xs);
+      const maxX = Math.max(...xs);
+      const minY = Math.min(...ys);
+      const maxY = Math.max(...ys);
+      const scaleX = value => 55 + (value - minX) / (maxX - minX || 1) * 690;
+      const scaleY = value => 55 + (value - minY) / (maxY - minY || 1) * 410;
+
+      personaMapStep.textContent = `Timestep ${personaMapTimestep + 1}/${spinSteps} (t=${personaMapTimestep})`;
+      for (let source = 0; source < agents.length; source++) {
+        for (let target = source + 1; target < agents.length; target++) {
+          const forward = Number(matrix[source]?.[target] || 0);
+          const reverse = Number(matrix[target]?.[source] || 0);
+          const value = forward || reverse;
+          if (!value) continue;
+          const link = document.createElementNS(svgNamespace, "line");
+          link.setAttribute("x1", scaleX(xs[source]));
+          link.setAttribute("y1", scaleY(ys[source]));
+          link.setAttribute("x2", scaleX(xs[target]));
+          link.setAttribute("y2", scaleY(ys[target]));
+          link.setAttribute("class", "persona-link");
+          if (forward < 0 || reverse < 0) {
+            link.setAttribute("stroke-dasharray", "5 4");
+          }
+          personaMap.append(link);
+        }
+      }
+
+      agents.forEach((agent, index) => {
+        const node = document.createElementNS(svgNamespace, "circle");
+        const spin = agent.spins?.[personaMapTimestep];
+        const fillColor = personaColors(spin);
+        node.setAttribute("cx", scaleX(xs[index]));
+        node.setAttribute("cy", scaleY(ys[index]));
+        node.setAttribute("r", "10");
+        node.setAttribute("fill", fillColor);
+        if (fillColor === "#c62828") {
+          node.setAttribute("stroke-dasharray", "3 2");
+        }
+        node.setAttribute("class", "persona-node");
+        node.setAttribute("tabindex", "0");
+        node.setAttribute("role", "button");
+        node.setAttribute("aria-label", `Agent ${agent.index}, opinion ${spin ?? "unknown"}`);
+        node.addEventListener("pointerenter", () => showPersonaMessage(agent, personaMapTimestep, node));
+        node.addEventListener("pointerleave", hidePersonaMessage);
+        node.addEventListener("focus", () => showPersonaMessage(agent, personaMapTimestep, node));
+        node.addEventListener("blur", hidePersonaMessage);
+        node.addEventListener("click", () => showPersonaDetails(agent));
+        personaMap.append(node);
+      });
+    }
+
+    function changePersonaMapTimestep(offset) {
+      personaMapTimestep = Math.max(0, Math.min(spinSteps - 1, personaMapTimestep + offset));
+      renderPersonaMap();
+    }
+
+    personaMapPrevious.addEventListener("click", () => changePersonaMapTimestep(-1));
+    personaMapNext.addEventListener("click", () => changePersonaMapTimestep(1));
+    personaMap.addEventListener("keydown", event => {
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        changePersonaMapTimestep(event.key === "ArrowLeft" ? -1 : 1);
+      }
     });
-    document.getElementById("next-step").addEventListener("click", () => {
-      slider.value = String(Math.min(messageSteps, Number(slider.value) + 1));
-      renderMessages();
-    });
+
     renderNetwork();
     renderHeatmap();
-    renderMessages();
+    renderPersonaMap();
   </script>
 </body>
 </html>
 """.replace("__RUN_DATA__", embedded_data)
 
 
-def write_html_report(data: dict[str, Any], output_path: Path) -> None:
-  output_path.write_text(render_html(data), encoding="utf-8")
+def write_html_report(
+  data: dict[str, Any],
+  output_path: Path,
+  persona_tsne: list[list[float]] | None = None,
+) -> None:
+  output_path.write_text(render_html(data, persona_tsne), encoding="utf-8")
 
 
 def main() -> None:
   output_dir = Path(__file__).parent / "outputs"
-  input_dir = output_dir / "json"
-  html_dir = output_dir / "html"
-  json_files = sorted(input_dir.glob("*.json"))
-  if not json_files:
-    raise FileNotFoundError(f"No JSON files found in {input_dir}")
+  found_json = False
+  for mode in ("objective", "subjective"):
+    input_dir = output_dir / mode / "json"
+    html_dir = output_dir / mode / "html"
+    json_files = sorted(input_dir.glob("*.json"))
+    if not json_files:
+      continue
 
-  html_dir.mkdir(parents=True, exist_ok=True)
-  for input_path in json_files:
-    print(f"Generating HTML report for {input_path.name}...")
-    with input_path.open(encoding="utf-8") as file:
-      data = json.load(file)
-    write_html_report(data, html_dir / f"{input_path.stem}.html")
-    print(f"Report written to {html_dir / f'{input_path.stem}.html'}")
+    found_json = True
+    html_dir.mkdir(parents=True, exist_ok=True)
+    projection_ready = False
+    expected_embeddings = None
+    persona_tsne = None
+    for input_path in json_files:
+      print(f"Generating HTML report for {mode} run {input_path.name}...")
+      with input_path.open(encoding="utf-8") as file:
+        data = json.load(file)
+      if data.get("mode") != mode:
+        raise ValueError(
+          f"Expected mode '{mode}' in {input_path}, found {data.get('mode')!r}"
+        )
+      agents = data.get("agents", [])
+      embeddings = (
+        _persona_embedding_key(agents)
+        if len(agents) > 5
+        else None
+      )
+      if not projection_ready:
+        persona_tsne = _persona_tsne(agents)
+        expected_embeddings = embeddings
+        projection_ready = True
+      elif embeddings != expected_embeddings:
+        raise ValueError(
+          f"Persona embeddings differ between {mode} run files; "
+          "a shared t-SNE projection cannot be used"
+        )
+      output_path = html_dir / f"{input_path.stem}.html"
+      write_html_report(data, output_path, persona_tsne)
+      print(f"Report written to {output_path}")
+
+  if not found_json:
+    raise FileNotFoundError(f"No run JSON files found under {output_dir}")
 
 
 if __name__ == "__main__":

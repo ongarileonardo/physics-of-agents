@@ -352,13 +352,17 @@ python3 ./personal/mesa/run.py \
   --model deepseek/deepseek-v4.1-flash-1017:floor
 ```
 
-The simulation writes `personal/mesa/outputs/json/<qid>.json` for each question loaded from the file `train.jsonl`. Generate an interactive HTML visualization from that output with:
+The simulation writes each run to a mode-specific directory: `personal/mesa/outputs/objective/json/<qid>.json` or `personal/mesa/outputs/subjective/json/<qid>.json`. Generate interactive HTML visualizations from all available mode-specific JSON outputs with:
 
 ```bash
 python3 ./personal/mesa/visualize.py
 ```
 
-This creates `personal/mesa/outputs/html/<qid>.html` for each question; open it in a browser to explore the results.
+This creates `personal/mesa/outputs/<mode>/html/<qid>.html` for each question loaded from `train.jsonl`, keeping objective and subjective results separate; open the corresponding HTML file in a browser to explore the results.
+
+The HTML page includes the interaction matrix and opinion heatmap, followed by a persona-network view. This second view projects each persona's `embedding_pca10` into two dimensions with t-SNE (`perplexity=5`); vivid circles show the agent's opinion at the selected timestep, and faded gray links show `J` (negative links are dashed). Use the arrow buttons or left/right arrow keys while the plot is focused to move between timesteps. Hover over or focus a circle to preview its message. Click a circle to show the persona below the plot. The final timestep contains opinions only and therefore has no generated messages.
+
+New run JSON files store each agent's `embedding_pca10`, which the visualizer requires for its t-SNE projection. Reports for the same mode reuse one t-SNE projection during each visualization run; The t-SNE view requires at least six agents, as perplexity must be lower than the number of samples.
 
 
 ## Bibliography

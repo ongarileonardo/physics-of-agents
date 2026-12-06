@@ -17,6 +17,7 @@ class OpinionModel(mesa.Model):
   Args:
       personas (list[str]): List of persona descriptions defining the
           characteristics and behavior of each LLM-driven agent.
+      persona_embeddings (list[list[float]]): PCA10 embedding for each persona.
       question (str): Question or topic presented to the agents, around
           which opinions and interactions are organized.
       qid (str): Unique identifier for the question, used for tracking
@@ -46,6 +47,7 @@ class OpinionModel(mesa.Model):
   def __init__(
     self,
     personas: list[str],
+    persona_embeddings: list[list[float]],
     question: str,
     qid: str,
     J: np.ndarray,
@@ -62,6 +64,9 @@ class OpinionModel(mesa.Model):
   ):
     super().__init__(seed=seed)
 
+    if mode not in {"subjective", "objective"}:
+      raise ValueError("mode must be 'subjective' or 'objective'")
+
     self.name = name
     self.model_name = model_name
     self.question = question
@@ -71,6 +76,8 @@ class OpinionModel(mesa.Model):
     self.choices = choices
     self.answer = answer
     self.timesteps = timesteps
+    if persona_embeddings is not None and len(persona_embeddings) != len(personas):
+      raise ValueError("persona_embeddings must contain one embedding per persona")
 
     self.llm = LLMService(pi=pi)
     self.opinion_agents = [
@@ -78,6 +85,7 @@ class OpinionModel(mesa.Model):
         model=self,
         agent_index=i,
         persona=persona,
+        embedding_pca10=persona_embeddings[i],
       ) for i, persona in enumerate(personas)
     ]
     self.round = 0
@@ -106,6 +114,7 @@ class OpinionModel(mesa.Model):
         {
           "index": agent.agent_index,
           "persona": agent.persona,
+          "embedding_pca10": agent.embedding_pca10,
           "spins": agent.spin_history,
           "messages": agent.message_history,
         }
@@ -113,9 +122,9 @@ class OpinionModel(mesa.Model):
       ],
       "J": self.J.tolist(),
     }
-    OUTPUT_DIR = Path(__file__).parent / "outputs" / "json"
-    OUTPUT_DIR.mkdir(exist_ok=True)
-    output_path = OUTPUT_DIR / f"{self.qid}.json"
+    output_dir = Path(__file__).parent / "outputs" / self.mode / "json"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = output_dir / f"{self.qid}.json"
     with output_path.open("w", encoding="utf-8") as file:
       json.dump(output, file, ensure_ascii=False, indent=2)
       file.write("\n")
