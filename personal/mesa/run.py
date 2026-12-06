@@ -2,7 +2,12 @@ from typing import Any, Dict, List, Tuple
 from pathlib import Path
 import argparse
 import json
+import sys
 import numpy as np
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT))
+
 from lib.datagen.utils import make_openrouter_pi
 from personal.mesa.model import OpinionModel
 from scipy.spatial.distance import pdist, squareform
@@ -52,9 +57,9 @@ def main() -> None:
   parser.add_argument("--iterations", type=int, default="6")
   args = parser.parse_args()
 
-  data_dir = "data/subj" if args.mode == "subjective" else "data/obj"
-  personas = parse_personas(f"{data_dir}/personas.json")
-  embeddings = parse_embeddings(f"{data_dir}/personas.json")
+  data_dir = REPO_ROOT / "data" / ("subj" if args.mode == "subjective" else "obj")
+  personas = parse_personas(data_dir / "personas.json")
+  embeddings = parse_embeddings(data_dir / "personas.json")
 
   subj_question = "Student loan should be forgiven from the government."
 

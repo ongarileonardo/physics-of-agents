@@ -325,6 +325,42 @@ The script will write files into the "demo_output" directory. To be able to see 
 
 From there, it is possible to run the notebooks to study the evolution of the agents' opinion over time and other interesting statistics.
 
+
+#### Running the Mesa scripts
+
+From the repository root, run the Mesa simulation with:
+
+```bash
+python3 ./personal/mesa/run.py
+```
+
+The script calls OpenRouter, so set the `OPENROUTER_API_KEY` environment variable before running it. The available parameters are:
+
+| Parameter | Description | Default |
+| --- | --- | --- |
+| `--mode` | `subjective` (AGREE/DISAGREE) or `objective` (answer A/B) | `subjective` |
+| `--model` | OpenRouter model to use | `nvidia/nemotron-3-ultra-550b-a55b:free` |
+| `--temperature` | Model response temperature | `0.2` |
+| `--iterations` | Number of interaction rounds | `6` |
+
+For example, to run eight objective rounds with a specific model:
+
+```bash
+python3 ./personal/mesa/run.py \
+  --iterations 8 \
+  --mode objective \
+  --model deepseek/deepseek-v4.1-flash-1017:floor
+```
+
+The simulation writes `personal/mesa/output.json`. Generate an interactive HTML visualization from that output with:
+
+```bash
+python3 ./personal/mesa/visualize.py
+```
+
+This creates `personal/mesa/output.html`; open it in a browser to explore the results.
+
+
 ## Bibliography
 
 [[1]](https://arxiv.org/abs/2608.16578) *El, Batu, et al. "Physics of Agents: Statistical Mechanics Predicts Collective Behavior of AI Agents." arXiv preprint arXiv:2608.16578 (2026).*
