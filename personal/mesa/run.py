@@ -107,8 +107,6 @@ def main() -> None:
     extra_body={
       "reasoning": {
         "effort": "none",
-        "max_tokens": 64,
-        "exclude": False,
       },
       ## "only for nvidia models"
       # "provider": {
