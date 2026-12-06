@@ -157,6 +157,10 @@ def render_html(data: dict[str, Any]) -> str:
     const agents = Array.isArray(data.agents) ? data.agents : [];
     const matrix = Array.isArray(data.J) ? data.J : [];
     const mode = data.mode;
+    const correctAnswer = typeof data.answer === "string"
+      ? data.answer.trim().toUpperCase()
+      : "";
+    const hasCorrectAnswer = correctAnswer === "A" || correctAnswer === "B";
     const spinSteps = agents.reduce(
       (max, agent) => Math.max(
         max,
@@ -195,7 +199,9 @@ def render_html(data: dict[str, Any]) -> str:
     
     function addLegend() {
       const entries = mode === "objective"
-        ? [["#cfe5ff", "Option A"], ["#fff0a6", "Option B"]]
+        ? hasCorrectAnswer
+          ? [["#ccebd3", `Correct (${correctAnswer})`], ["#f5cccc", "Incorrect"]]
+          : [["#cfe5ff", "Option A"], ["#fff0a6", "Option B"]]
         : [["#ccebd3", "Agree"], ["#f5cccc", "Disagree"]];
       const legend = document.getElementById("legend");
       legend.replaceChildren();
@@ -399,8 +405,11 @@ def render_html(data: dict[str, Any]) -> str:
           cell.className = "spin-cell";
           if (spin === 1 || spin === -1) {
             if (mode === "objective") {
-              cell.textContent = spin === 1 ? "A" : "B";
-              cell.style.backgroundColor = spin === 1 ? "#cfe5ff" : "#fff0a6";
+              const answer = spin === 1 ? "A" : "B";
+              cell.textContent = answer;
+              cell.style.backgroundColor = hasCorrectAnswer
+                ? answer === correctAnswer ? "#ccebd3" : "#f5cccc"
+                : spin === 1 ? "#cfe5ff" : "#fff0a6";
             } else {
               cell.textContent = spin === 1 ? "A" : "D";
               cell.style.backgroundColor = spin === 1 ? "#ccebd3" : "#f5cccc";
@@ -514,10 +523,18 @@ def write_html_report(data: dict[str, Any], output_path: Path) -> None:
 
 
 def main() -> None:
-  output_path = Path(__file__).with_name("output.json")
-  with output_path.open(encoding="utf-8") as file:
-    data = json.load(file)
-  write_html_report(data, output_path.with_suffix(".html"))
+  output_dir = Path(__file__).parent / "outputs"
+  input_dir = output_dir / "json"
+  html_dir = output_dir / "html"
+  json_files = sorted(input_dir.glob("*.json"))
+  if not json_files:
+    raise FileNotFoundError(f"No JSON files found in {input_dir}")
+
+  html_dir.mkdir(parents=True, exist_ok=True)
+  for input_path in json_files:
+    with input_path.open(encoding="utf-8") as file:
+      data = json.load(file)
+    write_html_report(data, html_dir / f"{input_path.stem}.html")
 
 
 if __name__ == "__main__":
