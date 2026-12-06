@@ -123,14 +123,14 @@ def main() -> None:
 
   timesteps = args.iterations
 
-  queries = queries[:1]
+  queries = queries
 
   for query in queries:
     qid = query["qid"]
     question = query["question"]
     choices = query.get("choices", None)
     answer = query.get("answer", None)
-    mesa_model = OpinionModel(personas[:4],
+    mesa_model = OpinionModel(personas,
                               question,
                               qid, 
                               J,

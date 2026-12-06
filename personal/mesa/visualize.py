@@ -48,7 +48,7 @@ def render_html(data: dict[str, Any]) -> str:
     }
     * { box-sizing: border-box; }
     body { max-width: 1200px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
-    h1 { margin: 0 0 2.5rem; font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.1; }
+    h1 { margin: 0 0 2.5rem; font-size: clamp(1.5rem, 3vw, 2.25rem); line-height: 1.1; }
     .page-header { margin-bottom: 2.5rem; }
     .page-header h1 { margin: 0; }
     .model-name { margin: .35rem 0 0; color: #5f6368; font-size: .85rem; }
@@ -193,7 +193,18 @@ def render_html(data: dict[str, Any]) -> str:
     choicesHeading.hidden = choices.length === 0;
     if (choices.length) {
       choicesHeading.textContent =
-        "Choices: " + choices.map(([key, value]) => `${key}: ${value}`).join(" | ");
+        "Choices: " + choices.map(([key, value]) => {
+          const choiceText = String(value);
+          const latexDelimiter = String.fromCharCode(92);
+          const containsLatex = new RegExp(`${latexDelimiter}[a-zA-Z]+|[_^]`).test(choiceText);
+          const alreadyDelimited = choiceText.includes(`${latexDelimiter}(`)
+            || choiceText.includes(`${latexDelimiter}[`)
+            || choiceText.includes("$");
+          const renderedChoice = containsLatex && !alreadyDelimited
+            ? `${latexDelimiter}(${choiceText}${latexDelimiter})`
+            : choiceText;
+          return `${key}: ${renderedChoice}`;
+        }).join(" | ");
     }
 
     
@@ -459,6 +470,7 @@ def render_html(data: dict[str, Any]) -> str:
     window.addEventListener("load", () => {
       const personaText = document.getElementById("persona-text");
       if (!personaPanel.hidden) typesetMath(personaText);
+      typesetMath(choicesHeading);
       typesetMath(messageList);
     });
     document.getElementById("persona-close").addEventListener("click", () => {
@@ -532,9 +544,11 @@ def main() -> None:
 
   html_dir.mkdir(parents=True, exist_ok=True)
   for input_path in json_files:
+    print(f"Generating HTML report for {input_path.name}...")
     with input_path.open(encoding="utf-8") as file:
       data = json.load(file)
     write_html_report(data, html_dir / f"{input_path.stem}.html")
+    print(f"Report written to {html_dir / f'{input_path.stem}.html'}")
 
 
 if __name__ == "__main__":

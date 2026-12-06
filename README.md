@@ -352,13 +352,13 @@ python3 ./personal/mesa/run.py \
   --model deepseek/deepseek-v4.1-flash-1017:floor
 ```
 
-The simulation writes `personal/mesa/output.json`. Generate an interactive HTML visualization from that output with:
+The simulation writes `personal/mesa/outputs/json/<qid>.json` for each question loaded from the file `train.jsonl`. Generate an interactive HTML visualization from that output with:
 
 ```bash
 python3 ./personal/mesa/visualize.py
 ```
 
-This creates `personal/mesa/output.html`; open it in a browser to explore the results.
+This creates `personal/mesa/outputs/html/<qid>.html` for each question; open it in a browser to explore the results.
 
 
 ## Bibliography
