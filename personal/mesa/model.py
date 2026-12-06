@@ -19,6 +19,7 @@ class OpinionModel(mesa.Model):
           characteristics and behavior of each LLM-driven agent.
       question (str): Question or topic presented to the agents, around
           which opinions and interactions are organized.
+      qid (str): Unique identifier for the question, used for tracking
       J (np.ndarray): Interaction or coupling matrix encoding the
           influence between agents.
       pi (Pi): Probability distribution or model component governing
@@ -34,6 +35,7 @@ class OpinionModel(mesa.Model):
       choices (dict[str, str], optional): Mapping of possible choices
           and their descriptions, if the model operates in objective
           mode. Defaults to ``None``.
+      answer (str, optional): Correct answer for the question, if applicable.
       k (int, optional): Number of sample for each individual agent at 
           a certain time. Defaults to ``1``.
       seed (int, optional): Random seed for reproducibility. Defaults
@@ -45,6 +47,7 @@ class OpinionModel(mesa.Model):
     self,
     personas: list[str],
     question: str,
+    qid: str,
     J: np.ndarray,
     pi: Pi,
     timesteps: int,
@@ -53,6 +56,7 @@ class OpinionModel(mesa.Model):
     model_name: Optional[str] = None,
     mode: str = "subjective",
     choices: Optional[dict[str, str]] = None,
+    answer: Optional[str] = None,
     k: int = 1,
     seed: Optional[int] = None,
   ):
@@ -61,9 +65,11 @@ class OpinionModel(mesa.Model):
     self.name = name
     self.model_name = model_name
     self.question = question
+    self.qid = qid
     self.J = np.asarray(J, dtype=np.int8).copy()
     self.mode = mode
     self.choices = choices
+    self.answer = answer
     self.timesteps = timesteps
 
     self.llm = LLMService(pi=pi)
@@ -90,9 +96,11 @@ class OpinionModel(mesa.Model):
 
   def save_output(self) -> None:
     output = {
+      "qid": self.qid,
       "model": self.model_name,
       "question": self.question,
       "choices": self.choices,
+      "answer": self.answer,
       "mode": self.mode,
       "agents": [
         {
@@ -105,7 +113,9 @@ class OpinionModel(mesa.Model):
       ],
       "J": self.J.tolist(),
     }
-    output_path = Path(__file__).with_name("output.json")
+    OUTPUT_DIR = Path(__file__).parent / "outputs" / "json"
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    output_path = OUTPUT_DIR / f"{self.qid}.json"
     with output_path.open("w", encoding="utf-8") as file:
       json.dump(output, file, ensure_ascii=False, indent=2)
       file.write("\n")

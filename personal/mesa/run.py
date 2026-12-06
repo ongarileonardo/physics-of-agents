@@ -12,6 +12,29 @@ from lib.datagen.utils import make_openrouter_pi
 from personal.mesa.model import OpinionModel
 from scipy.spatial.distance import pdist, squareform
 
+def parse_questions(path: Path) -> List[Dict[str, Any]]:
+  """Load question IDs, text, and any choices or answers from a JSONL file.
+  
+  Args:
+      path (Path): Path to the JSONL file containing questions.
+  Returns:
+      List[Dict[str, Any]]: A list of dictionaries, each containing question data.
+  """
+  questions = []
+  with path.open(encoding="utf-8") as file:
+    for line in file:
+      if not line.strip():
+        continue
+
+      row = json.loads(line)
+      question = {"qid": row["qid"], "question": row["question"]}
+      for field in ("choices", "answer", "correct_answer"):
+        if row.get(field) is not None:
+          question[field] = row[field]
+      questions.append(question)
+
+  return questions
+
 def parse_personas(path : Path) -> List[str]:
   """Load personas from a JSON file
   
@@ -61,16 +84,19 @@ def main() -> None:
   personas = parse_personas(data_dir / "personas.json")
   embeddings = parse_embeddings(data_dir / "personas.json")
 
-  subj_question = "Student loan should be forgiven from the government."
+  # obj_question = """ If Ella rolls a standard six-sided die until she rolls 
+  # the same number on consecutive rolls, what is the probability that 
+  # her 10th roll is her last roll? Express your answer as a decimal to the 
+  # nearest thousandth. """
+  # obj_choices = {
+  #   "A": ".058",
+  #   "B": ".039",
+  # }
 
-  obj_question = """ If Ella rolls a standard six-sided die until she rolls 
-  the same number on consecutive rolls, what is the probability that 
-  her 10th roll is her last roll? Express your answer as a decimal to the 
-  nearest thousandth. """
-  obj_choices = {
-    "A": ".058",
-    "B": ".039",
-  }
+  if(args.mode == "subjective"):
+    queries = parse_questions(data_dir / "train.jsonl")
+  else:
+    queries = parse_questions(data_dir / "train.jsonl")
 
   J = make_interaction_matrix(embeddings)
 
@@ -96,17 +122,32 @@ def main() -> None:
   )
 
   timesteps = args.iterations
-  mesa_model = OpinionModel(personas, 
-                            subj_question if args.mode == "subjective" else obj_question, 
-                            J,
-                            pi,
-                            timesteps,
-                            model_name=args.model,
-                            mode=args.mode,
-                            choices=obj_choices if args.mode == "objective" else None
-                            )
 
-  mesa_model.run()
+  queries = queries[:1]
+
+  for query in queries:
+    qid = query["qid"]
+    question = query["question"]
+    choices = query.get("choices", None)
+    answer = query.get("answer", None)
+    mesa_model = OpinionModel(personas[:4],
+                              question,
+                              qid, 
+                              J,
+                              pi,
+                              timesteps,
+                              model_name=args.model,
+                              mode=args.mode,
+                              choices=choices,
+                              answer=answer
+                              )
+
+    print(f"Running model for question ID: {qid} ...")
+    mesa_model.run()
+    print(f"Model run completed for question ID: {qid}. Output saved to outputs/json/{qid}.json")
+
+  print("All simulations completed.")
+  print("For visualization, use visualization.py")
 
 if __name__ == "__main__":
   main()
