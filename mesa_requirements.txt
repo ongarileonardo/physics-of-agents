@@ -9,8 +9,7 @@ networkx
 
 # Experiment generation
 tqdm==4.67.1
-openai==2.22.0
-google-genai==2.31.0
+openai==2.22.
 websockets>=13.0,<17.0
 
 # Data consolidation

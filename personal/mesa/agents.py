@@ -13,7 +13,7 @@ class OpinionAgent(mesa.Agent):
     persona: str,
     embedding_pca10: list[float],
   ):
-    super().__init__(model)
+    super().__init__(agent_index, model)
 
     self.agent_index = agent_index
     self.persona = persona
