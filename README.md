@@ -241,7 +241,7 @@ Contains the main implementation of the Physics of Agents framework.
 
 - **`features.py`**: Contains feature-related code used by the implementation.
 
-### b. Experimental data — `data/`
+### b. Data — `data/`
 
 Stores the data generated and used throughout the experiments.
 
