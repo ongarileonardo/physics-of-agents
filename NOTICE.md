@@ -65,3 +65,18 @@ Based on this embedding, different measures were tested to compute similarity be
 
 Following this step, the interaction matrix $J$ was generated using cosine distance between personas embedding, converted to cosine similarity and quantized to the domain $$\{-1,0,1\}$$
 The script `run.py` generates a JSON file, which can be converted in HTML using `visualize.py`, for visualization. 
+
+### 5. Results
+
+The results obtained using the new modeling logic (stateful spin sampler and cosine similarity matrix) are compared against those from the original approach in `analysis/legacy_comparison.ipynb`.
+
+**Notes:** 
+In the original setup, parameters value were set to: $$k=5, \ rep=4$$
+where $k$ is the number of individual spin sample at each timestep and $rep$ is the number of replicas (same experiment ran multiple times).
+
+This caused a misalignment with the new setup where
+$$k=1, \ rep=1$$
+
+To be able to compare results, original data were adapted as follows:
+- majority rule to have a single spin at timestep $t$;
+- majority rule to have a single spin for each replica (spin set to 0 for ties)
